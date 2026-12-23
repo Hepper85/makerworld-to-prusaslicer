@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; child-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>MakerWorld to PrusaSlicer · Multicolor 3MF Converter</title>
-<meta name="description" content="Convert multicolor MakerWorld and Bambu Studio 3MF projects for PrusaSlicer. Preview objects and assign colors to INDX tools locally in your browser.">
+<meta name="description" content="Convert multicolor MakerWorld and Bambu Studio 3MF projects for PrusaSlicer. Map colors to Prusa MMU slots, XL toolheads or INDX tools in your browser.">
 <style>
 :root{--ink:#172e35;--muted:#52686c;--paper:#f5f6f3;--line:#dce4df;--teal:#086956;--lite:#e6f4ee;--rust:#cc5524;--soft:#f4f8f6;--shadow:0 6px 21px #173a2b06;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *{box-sizing:border-box}
@@ -88,7 +88,8 @@ canvas{width:100%;display:block;max-height:420px;object-fit:contain;filter:drop-
 .maprow .mini{gap:9px}.maprow b,.maprow small{display:block}.maprow small{font-size:11px}.maprow select{width:100%;font-size:14px;min-height:40px}
 .maprow select.unset{border-color:var(--rust)}
 .cap{color:var(--muted);font-size:12px;font-weight:660}
-#order{width:100%;margin-top:5px}
+#order,#setup{width:100%;margin-top:5px}
+#setup{margin-bottom:12px}
 #mergeBox,.note,#error{border-radius:9px;font-size:13px;line-height:1.55;padding:12px;margin:10px 0 0;background:#fff5da;color:#704917}
 #mergeBox{align-items:flex-start}#mergeBox input{margin-top:2px}
 #error{background:#ffede5;color:#8a3512}
@@ -123,7 +124,7 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-s
 <section id="intro">
 <div class="eyebrow">MakerWorld &nbsp; / &nbsp; Bambu Studio</div>
 <h1>Bring your colors into PrusaSlicer</h1>
-<p>Convert a multicolor 3MF project and choose which tool prints each color. Parts stay together at the right height within each object.</p>
+<p>Convert a multicolor 3MF project for Prusa MMU, XL or INDX. Assign each color to a filament slot or tool while keeping the parts of each object together.</p>
 <div class="introgrid">
 <div class="card drop" id="drop">
 <svg viewBox="0 0 140 112" fill="none" aria-hidden="true">
@@ -141,8 +142,8 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-s
 <h2>From model to print</h2>
 <ol>
 <li><h3>Select plates and objects</h3><p>Choose what to print and preview the model from different angles.</p></li>
-<li><h3>Assign colors to tools</h3><p>Choose INDX 4 or INDX 8. You can also use one spool for several colors.</p></li>
-<li><h3>Download and slice</h3><p>Open the new 3MF in PrusaSlicer with your INDX profile. Use your own filaments and print settings.</p></li>
+<li><h3>Choose your printer and colors</h3><p>Select your MMU, XL or INDX setup. Match the colors to your spools or merge several colors into one.</p></li>
+<li><h3>Download and slice</h3><p>Select the matching printer profile in PrusaSlicer and open the new 3MF. Use your own filaments and print settings.</p></li>
 </ol>
 </div>
 </div>
@@ -169,26 +170,28 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-s
 </section></div>
 <div>
 <section class="card section">
-<div class="pbar"><h2>Colors and tools</h2><select id="tools" aria-label="Number of tools"><option value="4">INDX 4</option><option value="8">INDX 8</option></select></div>
-<label class="cap" for="order">Tool assignment</label>
-<select id="order"><option value="source">Original file order</option><option value="psg">Yellow · red · blue · white</option><option value="custom">Custom</option></select>
+<div class="pbar"><h2>Printer and colors</h2></div>
+<label class="cap" for="setup">Prusa printer setup</label>
+<select id="setup"></select>
+<label class="cap" for="order">Color assignment</label>
+<select id="order"><option value="source">Match filament numbers</option><option value="psg" id="fourColors">Yellow · red · blue · white</option><option value="custom">Custom</option></select>
 <div id="maplist"></div>
-<p class="small">T1 means tool 1. Check that the colors match the spools on your printer. If the converter recognizes all four colors, it suggests yellow, red, blue and white in that order.</p>
-<label id="mergeBox" hidden class="boxlabel"><input type="checkbox" id="merge">Use the same tool for multiple colors. They will print as a single color.</label>
+<p class="small" id="mappingHint"></p>
+<label id="mergeBox" hidden class="boxlabel"><input type="checkbox" id="merge">Print colors assigned to the same spool as a single color.</label>
 </section>
 <section class="card section">
-<div class="pbar"><h2>Export</h2><span class="mono" id="bedlabel">248 × 205 mm</span></div>
+<div class="pbar"><h2>Export</h2><span class="mono" id="bedlabel"></span></div>
 <details><summary>Build volume (mm)</summary>
 <div class="grid3">
-<label>Width (X)<input type="number" id="width" value="248" min="5" max="2000"></label>
-<label>Depth (Y)<input type="number" id="depth" value="205" min="5" max="2000"></label>
-<label>Height (Z)<input type="number" id="height" value="270" min="5" max="2000"></label>
+<label>Width (X)<input type="number" id="width" min="5" max="2000"></label>
+<label>Depth (Y)<input type="number" id="depth" min="5" max="2000"></label>
+<label>Height (Z)<input type="number" id="height" min="5" max="2000"></label>
 </div></details>
 <div id="notes" class="note small"></div><p id="error" role="alert" hidden></p>
 <button id="export" class="primary" disabled>Convert to 3MF</button>
 <div id="result" hidden><a id="download" class="button primary" href="#" download>Download file</a><p id="ready"></p>
-<p id="after" class="small">Select your INDX profile in PrusaSlicer and drag in the new file. Keep each object and its parts together. Check tools, supports and layers in Preview before printing.</p></div>
-<p id="caption" class="small">The file includes geometry and tool assignments. Choose your print profile, filaments and supports in PrusaSlicer.</p>
+<p id="after" class="small"></p></div>
+<p id="caption" class="small">The file includes geometry and extruder assignments. Choose your print profile, filaments and supports in PrusaSlicer.</p>
 </section></div></div>
 </section>
 <details class="help"><summary>Which files can I use, and what carries over?</summary>
@@ -198,7 +201,7 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-s
 </details>
 <noscript>Enable JavaScript in your browser to use the converter.</noscript>
 </main>
-<footer><span>Local 3MF converter · v1.0</span><span>MakerWorld / Bambu Studio → PrusaSlicer</span></footer>
+<footer><span>Local 3MF converter · v1.1</span><span>MakerWorld / Bambu Studio → PrusaSlicer</span></footer>
 <script>
 function converterFactory(){
 'use strict';
@@ -522,7 +525,7 @@ async function loadAssembly(bytes,progress=()=>{}){
  if(budget.std)warnings.add('Standard 3MF material assignments on triangles are not converted. Only filament numbers and supported paint data carry over.');
  if(budget.support)warnings.add('Painted seams and supports are not transferred.');
  if([...z.entries.keys()].some(k=>k.includes('custom_gcode_per_layer')))warnings.add('Layer-based color changes and project-specific G-code were omitted.');
- if(!palette.length)warnings.add('No color codes found. Assign tools by filament number.');
+ if(!palette.length)warnings.add('No color codes found. Use the filament numbers to assign colors.');
  const sourceMeta={};
  for(const k of ['Title','Designer','Description','Copyright','License','Attribution','Origin'])if(mm[k])sourceMeta[k]=mm[k].slice(0,16000);
  const slots=[...new Set(objects.flatMap(o=>o.parts.flatMap(p=>p.ids)))].sort((a,b)=>a-b);
@@ -591,12 +594,13 @@ function layout(A,opt){
  return {output,W,H,Z,notes,ids,partCount,faces,paintCount}
 }
 function getMapping(L,opt){
- const map={},colors={},first={};
- if(![4,8].includes(+opt.tools))fail('Choose four or eight tools.');
+ const map={},first={};
+ const {count,unit}=opt.setup;
+ if(![2,4,5,8].includes(count))fail('Choose a supported printer setup.');
  for(let k of L.ids){
-  let t=+opt.map[k];if(!Number.isInteger(t)||t<1||t>opt.tools)fail('Choose a tool for filament '+k+'.');
+  let t=+opt.map[k];if(!Number.isInteger(t)||t<1||t>count)fail('Choose a '+unit.toLowerCase()+' for filament '+k+'.');
   if(!first[t])first[t]=k;
-  if(first[t]!==k&&!opt.merge)fail('Multiple colors share a tool. Confirm that they should print as one color.');
+  if(first[t]!==k&&!opt.merge)fail('Multiple colors share a spool. Confirm that they should print as one color.');
   map[k]=t
  }
  return {map,first}
@@ -612,7 +616,7 @@ async function export3MF(A,opt,progress=()=>{}){
  const actual=Object.keys(first).map(Number);
  for(let i=1;i<=Math.max(...actual);i++){
   let col=A.desc.colors[first[i]]||'#BBBBBB';
-  palette+='<base name="T'+i+'" displaycolor="'+col+'"/>\n'
+  palette+='<base name="'+opt.setup.unit+' '+i+'" displaycolor="'+col+'"/>\n'
  }
  palette+='</basematerials>\n';
  for(let o of L.output){
@@ -632,9 +636,9 @@ async function export3MF(A,opt,progress=()=>{}){
   let ti=0;
   for(let p of o.parts){
    const count=p.t.length/3,tool=p.negative?o.main:map[p.source];
-   if(!tool)fail('A part has no tool assigned.');
+   if(!tool)fail('A part has no extruder assigned.');
    meta+='<volume firstid="'+ti+'" lastid="'+(ti+count-1)+'">\n';
-   meta+=flat('volume','name',(p.negative?'− ':'T'+tool+' · ')+p.name)+flat('volume','volume_type',p.type);
+   meta+=flat('volume','name',(p.negative?'− ':opt.setup.unit+' '+tool+' · ')+p.name)+flat('volume','volume_type',p.type);
    if(!p.negative)meta+=flat('volume','extruder',tool);
    meta+='<mesh edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n</volume>\n';
    ti+=count
@@ -7648,6 +7652,40 @@ const sizeText=n=>n<104858?fmt(n/1024)+' kB':fmt(n/1048576)+' MB';
 const swatch=hex=>{const s=el('span','swatch');s.style.backgroundColor=hex||'#c8d1d1';return s};
 const unique=x=>[...new Set(x)].sort((a,b)=>a-b);
 const state={sel:new Set(),map:{},view:'iso',n:0,run:0,working:false};
+// PrusaResearch 2.5.20: build volumes in mm. Both systems use one-based
+// PrusaSlicer extruder IDs, including MMUs with a single physical nozzle.
+const toolchanger=(name,count,bed)=>({name,count,bed,unit:'Tool'});
+const mmu=(name,bed,count=5)=>({name,count,bed,unit:'Slot'});
+const setups={
+ INDX4:toolchanger('INDX 4 · CORE One / One+',4,[248,205,270]),
+ INDX8:toolchanger('INDX 8 · CORE One / One+',8,[248,205,270]),
+ INDX4_L:toolchanger('INDX 4 · CORE One L',4,[300,275,330]),
+ INDX8_L:toolchanger('INDX 8 · CORE One L',8,[300,275,330]),
+ XL2T:toolchanger('XL / XL+ · 2 tools',2,[360,360,360]),
+ XL5T:toolchanger('XL / XL+ · 5 tools',5,[360,360,360]),
+ MMU3_CORE:mmu('MMU3 · CORE One / One+',[250,220,270]),
+ MMU3_CORE_L:mmu('MMU3 · CORE One L',[300,300,330]),
+ MMU3_MK4:mmu('MMU3 · MK4/S or MK3.9/S',[250,210,220]),
+ MMU3_MK3:mmu('MMU3 · MK3.5/S or MK3S/+',[250,210,210]),
+ MMU2S_MK3:mmu('MMU2S · MK3S/+',[250,210,210]),
+ MMU2S_MK25:mmu('MMU2S · MK2.5S',[250,210,200]),
+ MMU2_MK3:mmu('MMU2 · MK3',[250,210,210]),
+ MMU2_MK25:mmu('MMU2 · MK2.5',[250,210,200]),
+ MMU1:mmu('MMU1 · MK2S',[250,210,200],4)
+};
+for(const [id,setup] of Object.entries(setups))opt($('setup'),id,setup.name);
+const currentSetup=()=>setups[$('setup').value];
+function applySetup(){
+ const {name,count,bed,unit}=currentSetup();
+ [$('width').value,$('depth').value,$('height').value]=bed;
+ $('fourColors').disabled=count<4;
+ $('mappingHint').textContent=unit==='Slot'
+  ?`Match slots 1–${count} to your MMU inputs. Leave room for the wipe tower in PrusaSlicer.`
+  :`Match tools 1–${count} to the spools loaded on your printer.`;
+ $('after').textContent=`Select the matching ${name} profile in PrusaSlicer and import the file. Keep each object and its parts together. Check colors, supports and sliced layers before printing.`;
+ if(state.desc){renderMap();refresh()}
+}
+applySetup();
 let worker=null,handler=null,url=null,srcurl=null,timer=null;
 function status(s='',bad=false){
  $('status').hidden=!s;$('status').classList.toggle('bad',bad);
@@ -7704,14 +7742,19 @@ function psgTool(hex){
  if(b>85&&b>r*1.45&&b>g*1.25)return 3;
  return 0
 }
-function preset(mode){
- let D=state.desc,available=+$('tools').value;
- for(let k of D.slots){
-  if(mode==='source')state.map[k]=k<=available?k:0;
-  if(mode==='psg')state.map[k]=psgTool(D.colors[k]);
-  if(state.map[k]>available)state.map[k]=0
+function preset(ids,count){
+ if(count<4&&$('order').value==='psg')$('order').value='source';
+ const mode=$('order').value;
+ // Preserve source numbers that fit. Reuse empty positions for sparse
+ // source IDs (e.g. filaments 3 and 7 on a two-tool XL), never auto-merge.
+ const free=Array.from({length:count},(_,i)=>i+1).filter(i=>!ids.includes(i));
+ for(const k of state.desc.slots){
+  if(mode==='source')state.map[k]=k<=count?k:0;
+  if(mode==='psg')state.map[k]=psgTool(state.desc.colors[k]);
+  if(state.map[k]>count)state.map[k]=0
  }
- $('order').value=mode;$('merge').checked=false
+ if(mode==='source')for(const k of ids)if(k>count)state.map[k]=free.shift()||0;
+ $('merge').checked=false
 }
 function renderObjects(){
  const list=$('objects'),D=state.desc;list.textContent='';
@@ -7748,26 +7791,26 @@ function selection(){
  if(!$('join').checked)for(let o of os)opt($('focus'),o.index,(o.index+1)+' · '+o.name);
  if(state.sel.has(+cur)&&cur!==''&&!$('join').checked)$('focus').value=cur;
  $('focus').disabled=os.length<2||$('join').checked;
- $('merge').checked=false;
  $('all').textContent=state.sel.size===D.objects.length?'Deselect all':'Select all';
  renderMap();refresh()
 }
 function renderMap(){
  const div=$('maplist');div.textContent='';
- const ids=idsFor(listFor());
+ const ids=idsFor(listFor()),{count,unit}=currentSetup();
+ preset(ids,count);
  if(!ids.length)div.append(el('p','muted small','Select an object to see its colors.'));
  for(let k of ids){
   const row=el('div','maprow'),a=el('div','mini'),l=el('div'),c=state.desc.colors[k],s=el('select');
   l.append(el('b','','Filament '+k),el('small','mono',c||'Unknown color'));a.append(swatch(c),l);
-  s.id='slot'+k;s.setAttribute('aria-label','Tool for filament '+k);
-  opt(s,0,'Choose…');for(let i=1;i<=+$('tools').value;i++)opt(s,i,'T'+i+' · Tool '+i);
+  s.id='slot'+k;s.setAttribute('aria-label',unit+' for filament '+k);
+  opt(s,0,'Choose…');for(let i=1;i<=count;i++)opt(s,i,unit+' '+i);
   s.value=String(state.map[k]||0);s.classList.toggle('unset',!+s.value);
   s.onchange=()=>{state.map[k]=+s.value;s.classList.toggle('unset',!+s.value);$('order').value='custom';$('merge').checked=false;refresh()};
   row.append(a,el('span','muted','→'),s);div.append(row)
  }
 }
 function settings(){
- return {sel:[...state.sel],map:{...state.map},tools:+$('tools').value,join:$('join').checked,arrange:$('arrange').checked,merge:$('merge').checked,w:+$('width').value,d:+$('depth').value,h:+$('height').value,focus:+$('focus').value,view:state.view}
+ return {sel:[...state.sel],map:{...state.map},setup:currentSetup(),join:$('join').checked,arrange:$('arrange').checked,merge:$('merge').checked,w:+$('width').value,d:+$('depth').value,h:+$('height').value,focus:+$('focus').value,view:state.view}
 }
 function validate(){
  const ids=idsFor(listFor()),slots=ids.map(i=>state.map[i]).filter(Boolean);
@@ -7775,8 +7818,12 @@ function validate(){
  $('mergeBox').hidden=!dup;
  let msg=state.issue||'';
  if(!state.sel.size)msg='Select at least one object.';
- else if(!msg&&ids.length!==slots.length)msg='Choose a tool for each color. You can also switch to INDX 8 or assign multiple colors to one tool.';
- else if(!msg&&dup&&!$('merge').checked)msg='Confirm that you want to merge colors above, or choose different tools.';
+ else if(!msg&&ids.length!==slots.length){
+  const {count,unit}=currentSetup();
+  msg=ids.length>count
+   ?`The selection uses ${ids.length} filaments, but this setup has ${count} ${unit.toLowerCase()}s. Assign multiple colors to one spool or select fewer objects.`
+   :`Choose a ${unit.toLowerCase()} for each color.`;
+ }else if(!msg&&dup&&!$('merge').checked)msg='Confirm that you want to merge colors above, or choose different spools.';
  $('error').textContent=msg;$('error').hidden=!msg;
  $('export').disabled=!!msg||state.pending||state.working
 }
@@ -7784,7 +7831,7 @@ function refresh(change=true){
  if(!state.desc||state.working)return;
  const set=settings();
  if(change)clearDownload();
- $('bedlabel').textContent=set.w+' × '+set.d+' mm';
+ $('bedlabel').textContent=set.w+' × '+set.d+' × '+set.h+' mm';
  $('thinking').hidden=false;$('stats').textContent='';$('footnote').hidden=true;
  $('notes').textContent='';state.issue='';state.pending=true;validate();
  const n=++state.n;clearTimeout(timer);
@@ -7806,7 +7853,7 @@ function receive(m){
   if(!state.sel.size)state.sel=new Set(D.objects.map(o=>o.index));
   state.map={};$('join').checked=false;$('arrange').checked=false;
   const auto=D.slots.map(k=>psgTool(D.colors[k]));
-  preset(auto.length===4&&new Set(auto).size===4&&!auto.includes(0)?'psg':'source');
+  $('order').value=auto.length===4&&new Set(auto).size===4&&!auto.includes(0)?'psg':'source';
   for(const t of document.querySelectorAll('[data-view]'))t.classList.toggle('on',t.dataset.view==='iso');
   renderObjects();selection();return
  }
@@ -7836,7 +7883,7 @@ function receive(m){
   busy(false);status();clearDownload();validate();
   let label=state.file.replace(/\.3mf$/i,'').replace(/[^a-zA-Z0-9æøåÆØÅ._-]+/g,'_').slice(0,100);
   if(state.desc.plates.length>1&&unique(listFor().map(o=>o.plate)).length===1)label+='_P'+(listFor()[0].plate+1);
-  const name=label+'_Prusa_INDX'+$('tools').value+'.3mf';
+  const name=label+'_Prusa_'+$('setup').value+'.3mf';
   url=URL.createObjectURL(m.blob);$('download').href=url;$('download').download=name;
   $('download').textContent='Download '+name;$('ready').textContent='Ready for PrusaSlicer · '+sizeText(m.blob.size);
   $('export').hidden=true;$('result').hidden=false;$('download').focus()
@@ -7846,8 +7893,8 @@ $('pick').onclick=$('replace').onclick=()=>$('file').click();
 $('file').onchange=()=>{const f=$('file').files[0];$('file').value='';load(f)};
 $('cancel').onclick=()=>reset();
 $('all').onclick=()=>{state.sel=state.sel.size===state.desc.objects.length?new Set():new Set(state.desc.objects.map(o=>o.index));selection()};
-$('order').onchange=()=>{preset($('order').value);renderMap();refresh()};
-$('tools').onchange=()=>{preset($('order').value);renderMap();refresh()};
+$('order').onchange=()=>{renderMap();refresh()};
+$('setup').onchange=applySetup;
 $('arrange').onchange=()=>refresh();$('join').onchange=selection;
 $('merge').onchange=()=>{clearDownload();validate()};
 for(let k of ['width','depth','height'])$(k).oninput=()=>refresh();
